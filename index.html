@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>正在打开 B 站直播间</title>
+<title>打开 B 站直播间</title>
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
@@ -22,24 +22,38 @@
     font-size: 30px; font-weight: 700;
   }
   h1 { font-size: 20px; margin: 0 0 8px; }
-  p { font-size: 14px; color: #646a73; margin: 0 0 20px; line-height: 1.6; }
+  p { font-size: 14px; color: #646a73; margin: 0 0 16px; line-height: 1.6; }
+  .notice {
+    font-size: 13px; line-height: 1.6; color: #8a5a00; background: #fff7e6;
+    border: 1px solid #ffe0a3; border-radius: 12px; padding: 12px 14px; margin: 0 0 16px;
+    text-align: left;
+  }
+  .notice[hidden] { display: none; }
   .btn {
     display: block; width: 100%; padding: 14px 16px; border-radius: 12px; border: 0;
     font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer;
   }
-  .btn-primary { background: #fb7299; color: #fff; margin-bottom: 12px; }
-  .btn-secondary { background: #f2f3f5; color: #1f2329; }
+  .btn-primary { background: #fb7299; color: #fff; margin-bottom: 10px; }
+  .btn-secondary { background: #f2f3f5; color: #1f2329; margin-bottom: 10px; }
+  .btn-ghost {
+    background: #fff; color: #646a73; border: 1px solid #e3e5e8;
+  }
   .btn[disabled] { opacity: .5; cursor: not-allowed; }
-  .room { font-size: 12px; color: #8a9099; margin-top: 18px; }
+  .room { font-size: 12px; color: #8a9099; margin-top: 16px; }
 </style>
 </head>
 <body>
 <div class="card">
   <div class="icon">B</div>
-  <h1>正在打开 B 站直播间</h1>
+  <h1>打开 B 站直播间</h1>
   <p id="tip">如果未自动跳转，请点击下方按钮。</p>
+  <div class="notice" id="qqNotice" hidden>
+    当前在 QQ 内打开。QQ 内置浏览器会拦截唤起 App 的跳转，
+    请点击右上角「···」→「在浏览器打开」，或复制直播间链接到系统浏览器。
+  </div>
   <button class="btn btn-primary" id="openApp" type="button">打开 B 站 App</button>
-  <a class="btn btn-secondary" id="openWeb" href="#" rel="noopener">直接用网页打开</a>
+  <a class="btn btn-secondary" id="openWeb" href="#" rel="noopener">在网页看直播</a>
+  <button class="btn btn-ghost" id="copyLink" type="button">复制直播间链接</button>
   <div class="room" id="roomText"></div>
 </div>
 <script>
@@ -48,13 +62,18 @@
   var room = (params.get('room') || '').replace(/\D/g, '');
   var appBtn = document.getElementById('openApp');
   var webBtn = document.getElementById('openWeb');
+  var copyBtn = document.getElementById('copyLink');
   var roomText = document.getElementById('roomText');
   var tip = document.getElementById('tip');
+  var qqNotice = document.getElementById('qqNotice');
+  var ua = navigator.userAgent || '';
+  var inQQ = /QQ\//i.test(ua) || /MQQBrowser/i.test(ua) || /QQBrowser/i.test(ua);
 
   if (!room) {
     tip.textContent = '缺少直播间房间号，请从推送消息重新打开。';
     appBtn.disabled = true;
     webBtn.style.display = 'none';
+    copyBtn.style.display = 'none';
     return;
   }
 
@@ -67,8 +86,12 @@
   webBtn.href = webUrl;
   roomText.textContent = '房间号 ' + room;
 
+  if (inQQ) {
+    qqNotice.hidden = false;
+    tip.textContent = 'QQ 内置浏览器可能无法拉起 App，建议在系统浏览器打开。';
+  }
+
   function openApp() {
-    var ua = navigator.userAgent || '';
     if (/Android/i.test(ua)) {
       location.href = androidUrl;
       setTimeout(function () { location.href = appUrl; }, 400);
@@ -77,21 +100,40 @@
     }
   }
 
-  appBtn.addEventListener('click', openApp);
+  function showCopied() {
+    tip.textContent = '已复制直播间链接，可粘贴到系统浏览器打开。';
+  }
 
-  // 页面在前台停留超过 1.5 秒，说明 App 没有被唤起，提示用户手动操作。
-  var hidden = false;
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) hidden = true;
-  });
-  setTimeout(function () {
-    if (!hidden && document.visibilityState === 'visible') {
-      tip.textContent = '未能自动打开 App，请点击「打开 B 站 App」，或直接用网页观看。';
+  function copyFallback() {
+    var textarea = document.createElement('textarea');
+    textarea.value = webUrl;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try {
+      document.execCommand('copy');
+      showCopied();
+    } catch (err) {
+      tip.textContent = '复制失败，请长按链接手动复制：' + webUrl;
     }
-  }, 1500);
+    document.body.removeChild(textarea);
+  }
 
-  // 先自动尝试一次；QQ 内置浏览器可能拦截无手势跳转，按钮点击更可靠。
-  openApp();
+  appBtn.addEventListener('click', openApp);
+  copyBtn.addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(webUrl).then(showCopied, copyFallback);
+    } else {
+      copyFallback();
+    }
+  });
+
+  // 非 QQ 环境自动尝试一次；QQ 内必须由用户点击，避免被静默拦截且没有任何反馈。
+  if (!inQQ) {
+    setTimeout(openApp, 100);
+  }
 })();
 </script>
 </body>
