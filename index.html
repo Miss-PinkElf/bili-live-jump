@@ -22,38 +22,24 @@
     font-size: 30px; font-weight: 700;
   }
   h1 { font-size: 20px; margin: 0 0 8px; }
-  p { font-size: 14px; color: #646a73; margin: 0 0 16px; line-height: 1.6; }
-  .notice {
-    font-size: 13px; line-height: 1.6; color: #8a5a00; background: #fff7e6;
-    border: 1px solid #ffe0a3; border-radius: 12px; padding: 12px 14px; margin: 0 0 16px;
-    text-align: left;
-  }
-  .notice[hidden] { display: none; }
+  p { font-size: 14px; color: #646a73; margin: 0 0 20px; line-height: 1.6; }
   .btn {
     display: block; width: 100%; padding: 14px 16px; border-radius: 12px; border: 0;
     font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer;
   }
-  .btn-primary { background: #fb7299; color: #fff; margin-bottom: 10px; }
-  .btn-secondary { background: #f2f3f5; color: #1f2329; margin-bottom: 10px; }
-  .btn-ghost {
-    background: #fff; color: #646a73; border: 1px solid #e3e5e8;
-  }
+  .btn-primary { background: #fb7299; color: #fff; margin-bottom: 12px; }
+  .btn-secondary { background: #f2f3f5; color: #1f2329; }
   .btn[disabled] { opacity: .5; cursor: not-allowed; }
-  .room { font-size: 12px; color: #8a9099; margin-top: 16px; }
+  .room { font-size: 12px; color: #8a9099; margin-top: 18px; }
 </style>
 </head>
 <body>
 <div class="card">
   <div class="icon">B</div>
   <h1>打开 B 站直播间</h1>
-  <p id="tip">如果未自动跳转，请点击下方按钮。</p>
-  <div class="notice" id="qqNotice" hidden>
-    QQ 内置浏览器会拦截唤起 App。这里会直接打开网页版直播间；
-    想用 App，可尝试下方应用宝入口，或在系统浏览器打开。
-  </div>
-  <button class="btn btn-primary" id="openApp" type="button">用 B 站 App 打开</button>
-  <a class="btn btn-secondary" id="openWeb" href="#" rel="noopener">立即打开网页直播间</a>
-  <button class="btn btn-ghost" id="copyLink" type="button">复制直播间链接</button>
+  <p id="tip">正在尝试打开 B 站 App…</p>
+  <button class="btn btn-primary" id="openApp" type="button">打开 B 站 App</button>
+  <a class="btn btn-secondary" id="openWeb" href="#" rel="noopener">在网页看直播</a>
   <div class="room" id="roomText"></div>
 </div>
 <script>
@@ -62,19 +48,16 @@
   var room = (params.get('room') || '').replace(/\D/g, '');
   var appBtn = document.getElementById('openApp');
   var webBtn = document.getElementById('openWeb');
-  var copyBtn = document.getElementById('copyLink');
   var roomText = document.getElementById('roomText');
   var tip = document.getElementById('tip');
-  var qqNotice = document.getElementById('qqNotice');
   var ua = navigator.userAgent || '';
   var isAndroid = /Android/i.test(ua);
-  var inQQ = /QQ\//i.test(ua) || /MQQBrowser/i.test(ua) || /QQBrowser/i.test(ua);
+  var isHarmony = /HarmonyOS|OpenHarmony/i.test(ua);
 
   if (!room) {
     tip.textContent = '缺少直播间房间号，请从推送消息重新打开。';
     appBtn.disabled = true;
     webBtn.style.display = 'none';
-    copyBtn.style.display = 'none';
     return;
   }
 
@@ -82,16 +65,15 @@
   var appUrl = 'bilibili://live/' + room;
   var androidUrl =
     'intent://live/' + room +
-    '#Intent;scheme=bilibili;package=tv.danmaku.bili;end';
-  var appqqUrl =
-    'https://a.app.qq.com/o/simple.jsp?pkgname=tv.danmaku.bili&android_schema=' +
-    encodeURIComponent(appUrl);
+    '#Intent;scheme=bilibili;package=tv.danmaku.bili;' +
+    'S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
 
   webBtn.href = webUrl;
   roomText.textContent = '房间号 ' + room;
 
-  function openAppDirect() {
-    if (isAndroid) {
+  function openApp() {
+    // 鸿蒙按 Android 兼容处理；其余平台统一走官方 scheme。
+    if (isAndroid || isHarmony) {
       location.href = androidUrl;
       setTimeout(function () { location.href = appUrl; }, 400);
     } else {
@@ -99,56 +81,22 @@
     }
   }
 
-  function openViaAppStore() {
-    // 应用宝中间页属于腾讯自家域名，QQ 内置浏览器通常会放行；
-    // 装了应用宝时有机会直接拉起 B 站。
-    location.href = appqqUrl;
-  }
+  appBtn.addEventListener('click', openApp);
 
-  function showCopied() {
-    tip.textContent = '已复制直播间链接，可粘贴到系统浏览器打开。';
-  }
-
-  function copyFallback() {
-    var textarea = document.createElement('textarea');
-    textarea.value = webUrl;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    try {
-      document.execCommand('copy');
-      showCopied();
-    } catch (err) {
-      tip.textContent = '复制失败，请长按链接手动复制：' + webUrl;
-    }
-    document.body.removeChild(textarea);
-  }
-
-  if (inQQ && isAndroid) {
-    qqNotice.hidden = false;
-    tip.textContent = '2 秒后自动打开网页版直播间…';
-    appBtn.addEventListener('click', openViaAppStore);
-    // QQ 内无法可靠唤起 App，按兜底策略直接跳到网页版直播间。
-    setTimeout(function () {
-      if (!document.hidden) {
-        location.replace(webUrl);
-      }
-    }, 2000);
-  } else {
-    appBtn.addEventListener('click', openAppDirect);
-    // 非 QQ 环境：自动尝试一次 App 唤起，失败后页面按钮仍可用。
-    setTimeout(openAppDirect, 100);
-  }
-
-  copyBtn.addEventListener('click', function () {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(webUrl).then(showCopied, copyFallback);
-    } else {
-      copyFallback();
-    }
+  // 页面加载后先自动尝试一次；1.5 秒后仍在前台则提示手动操作。
+  var hidden = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hidden = true;
   });
+  setTimeout(function () {
+    if (!hidden && document.visibilityState === 'visible') {
+      tip.textContent = '未能打开 App，正在跳转网页版直播间…';
+      // 兜底：App 唤起失败（例如 QQ 内置浏览器拦截）时自动进入网页直播间。
+      setTimeout(function () { location.replace(webUrl); }, 500);
+    }
+  }, 1500);
+
+  setTimeout(openApp, 100);
 })();
 </script>
 </body>
