@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>正在打开 B 站直播间</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8; color: #1f2329; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 420px; background: #fff; border-radius: 20px; padding: 28px 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.08); text-align: center;
+  }
+  .icon {
+    width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 18px; background: #fb7299;
+    display: flex; align-items: center; justify-content: center; color: #fff;
+    font-size: 30px; font-weight: 700;
+  }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { font-size: 14px; color: #646a73; margin: 0 0 20px; line-height: 1.6; }
+  .btn {
+    display: block; width: 100%; padding: 14px 16px; border-radius: 12px; border: 0;
+    font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer;
+  }
+  .btn-primary { background: #fb7299; color: #fff; margin-bottom: 12px; }
+  .btn-secondary { background: #f2f3f5; color: #1f2329; }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .room { font-size: 12px; color: #8a9099; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="icon">B</div>
+  <h1>正在打开 B 站直播间</h1>
+  <p id="tip">如果未自动跳转，请点击下方按钮。</p>
+  <button class="btn btn-primary" id="openApp" type="button">打开 B 站 App</button>
+  <a class="btn btn-secondary" id="openWeb" href="#" rel="noopener">直接用网页打开</a>
+  <div class="room" id="roomText"></div>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var room = (params.get('room') || '').replace(/\D/g, '');
+  var appBtn = document.getElementById('openApp');
+  var webBtn = document.getElementById('openWeb');
+  var roomText = document.getElementById('roomText');
+  var tip = document.getElementById('tip');
+
+  if (!room) {
+    tip.textContent = '缺少直播间房间号，请从推送消息重新打开。';
+    appBtn.disabled = true;
+    webBtn.style.display = 'none';
+    return;
+  }
+
+  var webUrl = 'https://live.bilibili.com/' + room;
+  var appUrl = 'bilibili://live/' + room;
+  var androidUrl =
+    'intent://live/' + room +
+    '#Intent;scheme=bilibili;package=tv.danmaku.bili;end';
+
+  webBtn.href = webUrl;
+  roomText.textContent = '房间号 ' + room;
+
+  function openApp() {
+    var ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) {
+      location.href = androidUrl;
+      setTimeout(function () { location.href = appUrl; }, 400);
+    } else {
+      location.href = appUrl;
+    }
+  }
+
+  appBtn.addEventListener('click', openApp);
+
+  // 页面在前台停留超过 1.5 秒，说明 App 没有被唤起，提示用户手动操作。
+  var hidden = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hidden = true;
+  });
+  setTimeout(function () {
+    if (!hidden && document.visibilityState === 'visible') {
+      tip.textContent = '未能自动打开 App，请点击「打开 B 站 App」，或直接用网页观看。';
+    }
+  }, 1500);
+
+  // 先自动尝试一次；QQ 内置浏览器可能拦截无手势跳转，按钮点击更可靠。
+  openApp();
+})();
+</script>
+</body>
+</html>
